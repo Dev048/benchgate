@@ -3,10 +3,12 @@
 import hashlib
 from datetime import UTC, datetime
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from benchgate.checks.budgets import check_budgets
+from benchgate.checks.budgets import check_budgets, p95_rise_low
+from benchgate.checks.coverage import check_coverage
 from benchgate.checks.digests import check_digests
 from benchgate.checks.drift import check_drift
 from benchgate.checks.repeats import check_repeats
@@ -54,6 +56,29 @@ def test_digest_recomputed_from_files(tmp_path):
     assert len(r.failures) == 2 and "its manifest says" in r.failures[0].message
     assert kinds(check_digests(good, run([rec()], *sha, files=(tmp_path / "gone", config)))) == [
         ("dataset", "candidate")]
+
+
+# coverage
+
+def test_missing_setup_fails_even_when_its_provider_is_still_there():
+    old = run(scored([1.0] * 20, "a_x") + scored([1.0] * 20, "a_y"))
+    r = check_coverage(old, run(scored([1.0] * 20, "a_x")), 0.95)
+    assert kinds(r) == [("coverage", "a_y")] and "missing from the candidate" in r.failures[0].message
+
+
+def test_too_few_questions_fails_and_exactly_enough_passes():
+    old = run(scored([1.0] * 20))
+    assert kinds(check_coverage(old, run(scored([1.0] * 18)), 0.95)) == [("coverage", "a_x")]
+    assert kinds(check_coverage(old, run(scored([1.0] * 19)), 0.95)) == []  # exactly 95%
+    assert kinds(check_coverage(old, run(scored([1.0] * 18)), 0.9)) == []  # the share is configurable
+    assert kinds(check_coverage(old, old, 1.0)) == []
+
+
+def test_dropping_only_the_scores_counts_as_missing():
+    old = run(scored([1.0] * 10 + [0.0] * 10))
+    hidden = run([r.model_copy(update={"score": r.score or None}) for r in old.records])
+    assert kinds(check_coverage(old, hidden, 0.95)) == [("coverage", "a_x")]
+    assert kinds(check_coverage(hidden, hidden, 0.95)) == []  # never scored in the baseline: nothing was lost
 
 
 # repeats
@@ -105,6 +130,32 @@ def test_no_latency_left_to_measure_fails():
     assert kinds(check_budgets(run([rec()]), run([rec(ok=False)]), Budget())) == [("latency", "a_x")]
 
 
+def test_latency_rise_must_be_larger_than_noise():
+    rng = np.random.default_rng(1)
+    times = rng.lognormal(6, 0.35, 150)
+    old = run([rec(query=str(i), ms=t) for i, t in enumerate(times)])
+    slower = [run([rec(query=str(i), ms=t * f) for i, t in enumerate(times)]) for f in (1.2, 2.0)]
+    assert [kinds(check_budgets(old, new, Budget())) for new in slower] == [[], [("latency", "a_x")]]
+    # An absolute limit is not a comparison of two noisy runs, so it is applied to the p95 as measured.
+    fixed = Budget.model_validate({"setups": {"a_x": {"p95_latency_ms": float(np.percentile(times, 95))}}})
+    assert kinds(check_budgets(old, slower[0], fixed)) == [("latency", "a_x")]
+
+
+def test_p95_interval_matches_plain_resampling():
+    rng = np.random.default_rng(2)
+    a, b = list(rng.lognormal(6, 0.35, 150)), list(rng.lognormal(6.3, 0.35, 150))
+
+    def plain(times):
+        return np.sort(rng.choice(times, (10_000, 150)), axis=1)[:, 142]  # the 143rd of 150
+
+    assert p95_rise_low(a, b, 4) == pytest.approx(np.percentile(plain(b) / plain(a), 1.25), rel=0.02)
+
+
+def test_zero_latency_baseline_does_not_pass_silently():
+    old, new = run([rec(ms=0)]), run([rec(ms=50)])
+    assert kinds(check_budgets(old, new, Budget())) == [("latency", "a_x")]
+
+
 # drift
 
 def test_drift_needs_both_significance_and_size():
@@ -116,6 +167,16 @@ def test_drift_needs_both_significance_and_size():
     assert kinds(check_drift(old, down, 0.21)) == []  # significant, but under the minimum
     assert kinds(check_drift(old, run(scored([0.0] + [1.0] * 99)), 0.0)) == []  # 1 flip: interval reaches zero
     assert check_drift(old, down, 0.05) == r  # seeded
+
+
+def test_drift_interval_widens_with_the_number_of_providers():
+    old = run([r for s in ("a_x", "b_x", "c_x") for r in scored([1.0] * 100, s)])
+    r = check_drift(old, old, 0.05)
+    assert len(r.rows) == 3 and kinds(r) == []
+    down = scored([0.0] * 10 + [1.0] * 90)
+    alone = check_drift(run(scored([1.0] * 100)), run(down), 0.05).rows[0]
+    of_three = check_drift(old, run(down + scored([1.0] * 100, "b_x") + scored([1.0] * 100, "c_x")), 0.05).rows[0]
+    assert of_three["ci_low"] < alone["ci_low"] and alone["ci_high"] < of_three["ci_high"]
 
 
 def test_drift_interval_close_to_normal_theory():

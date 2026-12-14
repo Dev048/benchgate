@@ -3,28 +3,46 @@
  "questions_per_run": 150,
  "budget": {
   "setups": {},
-  "latency_tolerance": 0.25,
+  "latency_tolerance": 0.1,
   "cost_tolerance": 0.1,
   "min_drift": 0.05,
-  "max_repeats": 0
+  "max_repeats": 0,
+  "min_coverage": 0.95
  },
  "clean": {
   "pairs": 500,
-  "false_positives": 92,
-  "false_positive_rate": 0.184,
-  "by_kind": {
+  "first_seed": 1000000,
+  "false_positives": 33,
+  "false_positive_rate": 0.066,
+  "pairs_by_kind": {
    "dataset": 0,
    "config": 0,
+   "coverage": 0,
    "repeats": 0,
-   "drift": 63,
-   "latency": 34,
+   "drift": 26,
+   "latency": 7,
    "cost": 0
+  },
+  "tests_by_kind": {
+   "drift": {
+    "failed": 26,
+    "of": 1500
+   },
+   "latency": {
+    "failed": 7,
+    "of": 2000
+   },
+   "cost": {
+    "failed": 0,
+    "of": 2000
+   }
   }
  },
  "faults": [
   {
    "fault": "dataset",
    "size": "one question edited",
+   "first_seed": 1010000,
    "pairs": 100,
    "detected": 100,
    "recall": 1.0
@@ -32,6 +50,7 @@
   {
    "fault": "repeats",
    "size": "10% of one setup's searches",
+   "first_seed": 1020000,
    "pairs": 100,
    "detected": 100,
    "recall": 1.0
@@ -39,13 +58,15 @@
   {
    "fault": "latency",
    "size": "one setup x1.5",
+   "first_seed": 1030000,
    "pairs": 100,
-   "detected": 96,
-   "recall": 0.96
+   "detected": 83,
+   "recall": 0.83
   },
   {
    "fault": "cost",
    "size": "one setup x1.3",
+   "first_seed": 1040000,
    "pairs": 100,
    "detected": 100,
    "recall": 1.0
@@ -54,68 +75,76 @@
    "fault": "drift",
    "size": "0.02 drop, one provider",
    "drift": 0.02,
+   "first_seed": 1050000,
    "pairs": 100,
-   "detected": 6,
-   "recall": 0.06
+   "detected": 5,
+   "recall": 0.05
   },
   {
    "fault": "drift",
    "size": "0.05 drop, one provider",
    "drift": 0.05,
+   "first_seed": 1060000,
    "pairs": 100,
-   "detected": 23,
-   "recall": 0.23
+   "detected": 16,
+   "recall": 0.16
   },
   {
    "fault": "drift",
    "size": "0.08 drop, one provider",
    "drift": 0.08,
+   "first_seed": 1070000,
    "pairs": 100,
-   "detected": 62,
-   "recall": 0.62
+   "detected": 36,
+   "recall": 0.36
   },
   {
    "fault": "drift",
    "size": "0.10 drop, one provider",
    "drift": 0.1,
+   "first_seed": 1080000,
    "pairs": 100,
-   "detected": 73,
-   "recall": 0.73
+   "detected": 59,
+   "recall": 0.59
   },
   {
    "fault": "drift",
    "size": "0.12 drop, one provider",
    "drift": 0.12,
+   "first_seed": 1090000,
    "pairs": 100,
-   "detected": 86,
-   "recall": 0.86
+   "detected": 74,
+   "recall": 0.74
   },
   {
    "fault": "drift",
    "size": "0.15 drop, one provider",
    "drift": 0.15,
+   "first_seed": 1100000,
    "pairs": 100,
-   "detected": 92,
-   "recall": 0.92
+   "detected": 88,
+   "recall": 0.88
   },
   {
    "fault": "drift",
    "size": "0.20 drop, one provider",
    "drift": 0.2,
+   "first_seed": 1110000,
    "pairs": 100,
-   "detected": 98,
-   "recall": 0.98
+   "detected": 95,
+   "recall": 0.95
   },
   {
    "fault": "drift",
    "size": "0.30 drop, one provider",
    "drift": 0.3,
+   "first_seed": 1120000,
    "pairs": 100,
    "detected": 100,
    "recall": 1.0
   }
  ],
  "smallest_drift_detected_at_least_once": 0.02,
- "smallest_drift_detected_reliably": 0.12,
+ "smallest_drift_detected_reliably": 0.15,
  "reliable_means_recall_of": 0.8
 }

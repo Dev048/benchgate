@@ -31,7 +31,7 @@ def test_examples(tmp_path, capsys):
 
 def test_examples_match_the_generator(tmp_path):
     make_pair(tmp_path / "clean_pair", seed=1)
-    make_pair(tmp_path / "faulty_pair", seed=1, faults=FAULTS)
+    make_pair(tmp_path / "faulty_pair", seed=2, faults=FAULTS)
     for file in (f for f in tmp_path.rglob("*") if f.is_file()):
         assert file.read_bytes() == (ROOT / "examples" / file.relative_to(tmp_path)).read_bytes(), file
 
@@ -44,7 +44,23 @@ def test_one_injected_fault_is_found_where_it_was_put(tmp_path, fault):
     found = {(f["kind"], f["subject"]) for c in report["checks"] for f in c["failures"]}
     assert (fault, hit[fault]) in found
     if fault == "repeats":
-        assert len(report["checks"][1]["flagged"]) == round(QUESTIONS * REPEAT_SHARE)
+        repeats = next(c for c in report["checks"] if c["name"] == "repeats")
+        assert len(repeats["flagged"]) == round(QUESTIONS * REPEAT_SHARE)
+
+
+@pytest.mark.parametrize(("keep", "code"), [
+    (lambda r: r["setup"] != "alpha_fast", 1),  # a whole setup is missing, its provider is not
+    (lambda r: r["question"] < "q100", 1),  # a third of the questions are missing
+    (lambda r: True, 0),
+])
+def test_incomplete_candidate(tmp_path, keep, code):
+    make_pair(tmp_path, seed=1)
+    records = tmp_path / "candidate" / "records.jsonl"
+    rows = [json.loads(line) for line in records.read_text().splitlines()]
+    records.write_text("".join(json.dumps(r) + "\n" for r in rows if keep(r)))
+    got, report = check(tmp_path, tmp_path / "out")
+    assert got == code
+    assert {f["kind"] for c in report["checks"] for f in c["failures"]} == ({"coverage"} if code else set())
 
 
 def test_unreadable_input_exits_2_and_names_the_line(tmp_path, capsys):

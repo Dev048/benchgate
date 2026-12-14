@@ -3,8 +3,9 @@
   "alpha_fast": {"p95_latency_ms": 1100, "cost_usd": 0.85},
   "gamma_core": {"p95_latency_ms": 1700, "cost_usd": 0.70}
  },
- "latency_tolerance": 0.25,
+ "latency_tolerance": 0.10,
  "cost_tolerance": 0.10,
  "min_drift": 0.05,
- "max_repeats": 0
+ "max_repeats": 0,
+ "min_coverage": 0.95
 }

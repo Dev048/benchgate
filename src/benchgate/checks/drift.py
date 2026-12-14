@@ -9,6 +9,7 @@ from ..schema import CheckResult, Failure, Run
 
 RESAMPLES = 10_000
 SEED = 0
+ERROR_RATE = 0.05  # chance that a check fails on unchanged runs, shared out over its tests (Bonferroni)
 PASS_AT = 0.5  # a question counts as passed from this mean score on
 
 
@@ -21,12 +22,13 @@ def question_scores(run: Run) -> dict[tuple[str, str], float]:
     return {key: fmean(values) for key, values in scores.items()}
 
 
-def bootstrap_interval(diffs: np.ndarray) -> tuple[float, float]:
-    """95% percentile interval of the mean over resampled questions."""
+def bootstrap_interval(diffs: np.ndarray, tests: int) -> tuple[float, float]:
+    """Percentile interval of the mean over resampled questions: 95% for one test, wider when there are more."""
     values, counts = np.unique(diffs, return_counts=True)
     # Drawing how often each distinct difference occurs equals drawing questions with replacement, in less memory.
     drawn = np.random.default_rng(SEED).multinomial(len(diffs), counts / len(diffs), size=RESAMPLES)
-    low, high = np.percentile(drawn @ values / len(diffs), [2.5, 97.5])
+    tail = 100 * ERROR_RATE / tests / 2
+    low, high = np.percentile(drawn @ values / len(diffs), [tail, 100 - tail])
     return float(low), float(high)
 
 
@@ -39,6 +41,8 @@ def check_drift(baseline: Run, candidate: Run, min_drift: float) -> CheckResult:
     for provider in sorted({r.provider for r in candidate.records} - setups.keys()):
         result.warnings.append(f"{provider}: not in the baseline run, so drift was not checked")
 
+    # Count the providers that can be compared first: each one's interval depends on how many there are.
+    tests = len({provider for provider in setups for key in old.keys() & new.keys() if key[0] in setups[provider]})
     for provider in sorted(setups):
         in_old = {key for key in old if key[0] in setups[provider]}
         in_new = {key for key in new if key[0] in setups[provider]}
@@ -58,12 +62,12 @@ def check_drift(baseline: Run, candidate: Run, min_drift: float) -> CheckResult:
                                        "candidate": new[key]})
         diffs = np.array([fmean(d) for d in by_question.values()])
         change = round(float(diffs.mean()), 9)  # so that a change of exactly min_drift is not lost to float error
-        low, high = bootstrap_interval(diffs)
+        low, high = bootstrap_interval(diffs, tests)
         result.rows.append({"provider": provider, "questions": len(diffs), "baseline": fmean(old[k] for k in paired),
                             "candidate": fmean(new[k] for k in paired), "change": change,
                             "ci_low": low, "ci_high": high})
         if (low > 0 or high < 0) and abs(change) >= min_drift:
             result.failures.append(Failure(kind="drift", subject=provider, message=(
-                f"{provider}: score moved {change:+.3f} (95% interval {low:+.3f} to {high:+.3f}, "
+                f"{provider}: score moved {change:+.3f} ({1 - ERROR_RATE / tests:.1%} interval {low:+.3f} to {high:+.3f}, "
                 f"{len(diffs)} questions)")))
     return result

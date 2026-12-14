@@ -70,17 +70,19 @@ class Limit(Strict):
 
 
 class Budget(Strict):
-    """The --budget file. A setup without an absolute limit is held to the baseline plus the tolerance."""
+    """The --budget file. A setup without an absolute limit is held to the baseline plus the tolerance. Latency fails
+    only when the low end of the interval for its rise is over the tolerance."""
 
     setups: dict[str, Limit] = {}
-    latency_tolerance: NonNegative = 0.25
+    latency_tolerance: NonNegative = 0.10
     cost_tolerance: NonNegative = 0.10
     min_drift: NonNegative = 0.05
     max_repeats: Annotated[int, Field(ge=0)] = 0  # per provider
+    min_coverage: Annotated[float, Field(ge=0, le=1)] = 0.95  # share of the baseline's questions, per setup
 
 
 class Failure(Strict):
-    kind: Literal["dataset", "config", "repeats", "drift", "latency", "cost"]
+    kind: Literal["dataset", "config", "coverage", "repeats", "drift", "latency", "cost"]
     subject: str  # the provider, setup or file that failed
     message: str
 

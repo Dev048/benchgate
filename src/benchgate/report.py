@@ -1,6 +1,7 @@
-"""Run the four checks and write the result as Markdown and JSON."""
+"""Run the checks and write the result as Markdown and JSON."""
 
 from .checks.budgets import check_budgets
+from .checks.coverage import check_coverage
 from .checks.digests import check_digests
 from .checks.drift import check_drift
 from .checks.repeats import check_repeats
@@ -12,6 +13,7 @@ SHOWN = 10  # flagged items listed per check in Markdown; the JSON has all of th
 def run_checks(baseline: Run, candidate: Run, budget: Budget) -> list[CheckResult]:
     return [
         check_digests(baseline, candidate),
+        check_coverage(baseline, candidate, budget.min_coverage),
         check_repeats(baseline, candidate, budget.max_repeats),
         check_drift(baseline, candidate, budget.min_drift),
         check_budgets(baseline, candidate, budget),
