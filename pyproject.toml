@@ -1,0 +1,28 @@
+[project]
+name = "benchgate"
+version = "0.1.0"
+description = "Checks a benchmark run against a baseline run before publication."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2.0", "pydantic>=2.7,<3"]
+
+[project.scripts]
+benchgate = "benchgate.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["reference"]
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "UP"]
