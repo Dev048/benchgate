@@ -9,6 +9,9 @@ and fails when:
 3. a provider's **score moved by more than noise**;
 4. a setup's **p95 latency or modeled cost** is over its limit.
 
+BenchGate builds on the idea in [issue #71](https://github.com/openbenchmarks-labs/OB-Code-WebSearch/issues/71) of
+OB-Code-WebSearch, which proposes a pre-publish release gate. See [related work](#ob-code-websearch-runs).
+
 It makes no network calls and calls no model. Every number on this page comes from **synthetic data**.
 
 ## Setup
@@ -117,9 +120,14 @@ Anything the gate cannot compare, such as a provider missing from the candidate,
 ### OB-Code-WebSearch runs
 
 `benchgate check` also accepts a `runs/<id>/` folder of
-[OB-Code-WebSearch](https://github.com/openbenchmarks-labs/OB-Code-WebSearch) directly. Open pull requests there cover
-related ground: [#74](https://github.com/openbenchmarks-labs/OB-Code-WebSearch/pull/74) leaves repeats out of its
-latency report, and [#66](https://github.com/openbenchmarks-labs/OB-Code-WebSearch/pull/66) compares two runs.
+[OB-Code-WebSearch](https://github.com/openbenchmarks-labs/OB-Code-WebSearch) directly. **This adapter was tested only
+on hand-written rows, never on a real run folder.**
+
+Related work in that repository, both open and unmerged on 14 December 2026:
+
+- [PR #66](https://github.com/openbenchmarks-labs/OB-Code-WebSearch/pull/66) implements a run comparison for issue #71.
+- [PR #74](https://github.com/openbenchmarks-labs/OB-Code-WebSearch/pull/74) also addresses repeated queries: it leaves
+  them out of that repository's latency report and replay.
 
 ## Measured results (synthetic data)
 
@@ -146,18 +154,48 @@ From `python -m eval.run_eval`, saved in [eval/results.json](eval/results.json):
 - **Smallest score drift caught in at least 80% of pairs: 0.12.** The smallest caught at all was 0.02, in 6 of 100
   pairs. That is too rare to rely on, and some of those hits may be chance.
 
-- **Runtime:** the eval's 1,700 pairs took 64 s in a Linux container and 148 s on the Windows machine it was built on.
-  Both wrote the same `results.json`. A fresh clone's `make demo` took 76 s in the container, dependency install
-  included.
+### Fewer questions: 30 against 150
+
+`python -m eval.run_eval --questions 30` runs the same eval on smaller runs and writes
+[eval/results_30q.json](eval/results_30q.json).
+
+| | 150 questions | 30 questions |
+|---|---|---|
+| Clean pairs that failed (any check) | 92/500 (18.4%) | 244/500 (48.8%) |
+| Clean pairs failing drift | 63/500 | 66/500 |
+| Clean pairs failing latency | 34/500 | 177/500 |
+| Clean pairs failing cost | 0/500 | 40/500 |
+| Recall, 0.02 drift | 6% | 6% |
+| Recall, 0.05 drift | 23% | 9% |
+| Recall, 0.08 drift | 62% | 17% |
+| Recall, 0.10 drift | 73% | 23% |
+| Recall, 0.12 drift | 86% | 25% |
+| Recall, 0.15 drift | 92% | 34% |
+| Recall, 0.20 drift | 98% | 59% |
+| Recall, 0.30 drift | 100% | 86% |
+| Smallest drift caught in at least 80% of pairs | 0.12 | 0.30 |
+
+With 30 questions the default settings are too noisy to use as a gate: about half of the clean pairs fail, mostly on
+p95 latency, and most score drops up to 0.15 are missed.
+
+30 is the size of OB-Code-WebSearch's public question set only. Their private-set runs repeat three times and may
+differ in size, so these results do not describe their published rankings.
+
+### Runtime
+
+The eval's 1,700 pairs at 150 questions took 64 s in a Linux container and 148 s on the Windows machine it was built
+on. Both wrote the same `results.json`. A fresh clone's `make demo` took 76 s in the container, dependency install
+included.
 
 ## Known limits
 
 - **Synthetic data only.** The noise levels in [faults/generate.py](faults/generate.py) are assumptions, not fitted to
   real runs. Real recall and false-positive rates will differ.
-- **Almost one clean pair in five fails** at the default settings. Treat a drift or latency failure as a reason to look
-  or run again, not as proof.
+- **Almost one clean pair in five fails** at the default settings with 150 questions, and almost half with 30.
+  Treat a drift or latency failure as a reason to look or run again, not as proof.
 - **Dataset and repeat recall is 100% by construction.** A sha256 comparison and an exact text match cannot miss the
-  faults injected here, and the clean pairs contain no repeats. The cost fault is far larger than the cost noise.
+  faults injected here, and the clean pairs contain no repeats. The cost fault is far
+  larger than the cost noise at 150 questions; at 30, cost also fails some clean pairs.
 - **Repeats match exact text.** A query that differs only in case or spacing counts as new. Repeats across runs, such
   as a query the baseline sent hours earlier, are not detected.
 - **No real vendor run was used.** The OB-Code-WebSearch adapter was written from that repository's source at commit
