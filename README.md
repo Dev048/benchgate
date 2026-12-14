@@ -146,6 +146,10 @@ From `python -m eval.run_eval`, saved in [eval/results.json](eval/results.json):
 - **Smallest score drift caught in at least 80% of pairs: 0.12.** The smallest caught at all was 0.02, in 6 of 100
   pairs. That is too rare to rely on, and some of those hits may be chance.
 
+- **Runtime:** the eval's 1,700 pairs took 64 s in a Linux container and 148 s on the Windows machine it was built on.
+  Both wrote the same `results.json`. A fresh clone's `make demo` took 76 s in the container, dependency install
+  included.
+
 ## Known limits
 
 - **Synthetic data only.** The noise levels in [faults/generate.py](faults/generate.py) are assumptions, not fitted to
